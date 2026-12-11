@@ -11,6 +11,7 @@ import {
 } from "@/server/services/evenements";
 import {
   itemsVersBillets,
+  itemsVersRepas,
   mapperPayloadHelloAsso,
 } from "@/server/services/helloasso-payload";
 import {
@@ -88,16 +89,16 @@ export async function POST(
     return Response.json({ success: true });
   }
 
-  const billets = itemsVersBillets(commande.items, {
-    prenom: commande.payeurPrenom,
-    nom: commande.payeurNom,
-  });
+  const payeur = { prenom: commande.payeurPrenom, nom: commande.payeurNom };
+  const billets = itemsVersBillets(commande.items, payeur);
+  const repas = itemsVersRepas(commande.items, payeur);
 
   const parsed = helloassoCommandeSchema.safeParse({
     nom: commande.nom,
     email: commande.email,
     helloassoPaymentId: commande.helloassoPaymentId,
     billets,
+    repas,
   });
   if (!parsed.success) {
     return Response.json({ error: "Payload invalide." }, { status: 400 });
@@ -118,7 +119,7 @@ export async function POST(
     );
   }
 
-  if (!resultat.dejaTraitee) {
+  if (!resultat.dejaTraitee && resultat.billets.length > 0) {
     try {
       const evenement = await obtenirEvenementDeCommande(
         db,

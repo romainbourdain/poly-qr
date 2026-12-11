@@ -70,6 +70,15 @@ const NAV_FIN = [
       </Icon>
     ),
   },
+  {
+    href: "/admin/repas",
+    label: "Repas",
+    icon: (
+      <Icon>
+        <path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 1.5-3 4-3 7h3v11" />
+      </Icon>
+    ),
+  },
 ];
 
 /** Les trois façons d'ajouter des billets, regroupées sous une seule entrée repliable. */

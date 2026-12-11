@@ -183,6 +183,7 @@ describe("service tickets", () => {
         nom: "Jean Dupont",
         email: "jean@etu-poly.fr",
         helloassoPaymentId: "hp-123",
+        repas: [],
         billets: [
           {
             nom: "Lemoine",
@@ -208,6 +209,7 @@ describe("service tickets", () => {
         nom: "Jean Dupont",
         email: "jean@etu-poly.fr",
         helloassoPaymentId: "hp-123",
+        repas: [],
         billets: [
           {
             nom: "Lemoine",
@@ -222,6 +224,7 @@ describe("service tickets", () => {
         nom: "Jean Dupont",
         email: "jean@etu-poly.fr",
         helloassoPaymentId: "hp-123",
+        repas: [],
         billets: [
           {
             nom: "Lemoine",

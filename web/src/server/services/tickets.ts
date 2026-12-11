@@ -7,6 +7,7 @@ import {
   commandes,
   evenements,
   lignesBoisson,
+  lignesRepas,
 } from "@/server/db/schema";
 import { evenementADebute } from "@/shared/lib/horaires";
 import type {
@@ -14,7 +15,7 @@ import type {
   StatutFilter,
   TicketSort,
 } from "@/shared/lib/search-params";
-import { formatHeure, nomComplet } from "@/shared/lib/tickets";
+import { formatHeure, nomComplet, normaliser } from "@/shared/lib/tickets";
 import {
   type AchatSansBillet,
   type BilletAdmin,
@@ -193,6 +194,48 @@ export async function commandeHelloassoExiste(
 }
 
 /**
+ * Insère les repas d'une commande. Chacun est rattaché au billet de la même
+ * personne : d'abord parmi ceux de la commande, sinon parmi ceux, valides,
+ * déjà vendus pour l'événement (repas acheté à part) ; sans billet, il reste
+ * rattaché à la commande seule.
+ */
+async function insererRepas(
+  tx: Tx,
+  commande: { id: string; evenementId: string },
+  repas: { nom: string; prenom: string }[],
+  nouveauxBillets: { id: string; nom: string; prenom: string }[],
+) {
+  if (repas.length === 0) return;
+  const existants = await tx
+    .select({ id: billets.id, nom: billets.nom, prenom: billets.prenom })
+    .from(billets)
+    .where(
+      and(
+        eq(billets.evenementId, commande.evenementId),
+        sql`${billets.statut} <> 'invalide'`,
+      ),
+    );
+  const cle = (r: { nom: string; prenom: string }) =>
+    new Set(normaliser(`${r.prenom} ${r.nom}`).replace(/-/g, " ").split(" "));
+  const memePersonne = (a: Set<string>, b: Set<string>) =>
+    a.size === b.size && [...a].every((mot) => b.has(mot));
+  const trouver = (r: { nom: string; prenom: string }) =>
+    [...nouveauxBillets, ...existants].find((b) =>
+      memePersonne(cle(b), cle(r)),
+    );
+
+  await tx.insert(lignesRepas).values(
+    repas.map((r) => ({
+      evenementId: commande.evenementId,
+      commandeId: commande.id,
+      billetId: trouver(r)?.id ?? null,
+      nom: r.nom,
+      prenom: r.prenom,
+    })),
+  );
+}
+
+/**
  * Crée une commande à partir d'un paiement HelloAsso déjà normalisé.
  * Idempotent sur `helloassoPaymentId` : un paiement déjà traité renvoie la
  * commande existante sans créer de nouveaux billets (webhook rejoué).
@@ -242,7 +285,12 @@ export async function creerCommandeDepuisHelloAsso(
         })
         .returning();
 
-      const nouveauxBillets = await insererBillets(tx, commande, input.billets);
+      const nouveauxBillets =
+        input.billets.length > 0
+          ? await insererBillets(tx, commande, input.billets)
+          : [];
+
+      await insererRepas(tx, commande, input.repas, nouveauxBillets);
 
       return { commande, billets: nouveauxBillets };
     },

@@ -8,6 +8,7 @@ import {
   commandes,
   evenements,
   lignesBoisson,
+  lignesRepas,
 } from "@/server/db/schema";
 import {
   creerTestDb,
@@ -244,5 +245,66 @@ describe("POST /api/webhooks/helloasso", () => {
 
     expect(reponse.status).toBe(404);
     expect(await db.select().from(commandes)).toHaveLength(0);
+  });
+
+  describe("repas Club Kouizine", () => {
+    /** Commande « billet + boisson » dont l'item boisson devient un repas (même personne ou non). */
+    function payloadAvecRepas(memePersonne: boolean) {
+      const payload = payloadReel("03-billet-cotisant-plus-boisson.order");
+      const [billet, repas] = payload.data.items;
+      repas.name = "Repas - Club Kouizine";
+      repas.user = memePersonne
+        ? billet.user
+        : { firstName: "Autre", lastName: "Personne" };
+      return payload;
+    }
+
+    it("ne crée pas de billet pour un repas et le rattache au billet de la même personne", async () => {
+      const evenementId = await creerEvenement();
+      const reponse = await appeler(
+        requete(payloadAvecRepas(true), evenementId),
+        evenementId,
+      );
+      expect(reponse.status).toBe(200);
+
+      const lignesBillets = await db.select().from(billets);
+      expect(lignesBillets).toHaveLength(1);
+      expect(await db.select().from(lignesBoisson)).toHaveLength(0);
+
+      const repas = await db.select().from(lignesRepas);
+      expect(repas).toHaveLength(1);
+      expect(repas[0].billetId).toBe(lignesBillets[0].id);
+      expect(repas[0].serviA).toBeNull();
+    });
+
+    it("garde un repas sans billet quand la personne n'en a pas", async () => {
+      const evenementId = await creerEvenement();
+      await appeler(requete(payloadAvecRepas(false), evenementId), evenementId);
+
+      const repas = await db.select().from(lignesRepas);
+      expect(repas).toHaveLength(1);
+      expect(repas[0].billetId).toBeNull();
+    });
+
+    it("crée la commande d'un achat de repas seul, sans billet", async () => {
+      const evenementId = await creerEvenement();
+      const payload = payloadAvecRepas(false);
+      payload.data.items = [payload.data.items[1]];
+      const reponse = await appeler(requete(payload, evenementId), evenementId);
+
+      expect(reponse.status).toBe(200);
+      expect(await db.select().from(commandes)).toHaveLength(1);
+      expect(await db.select().from(billets)).toHaveLength(0);
+      expect(await db.select().from(lignesRepas)).toHaveLength(1);
+    });
+
+    it("ne duplique pas les repas quand le webhook est rejoué", async () => {
+      const evenementId = await creerEvenement();
+      const payload = payloadAvecRepas(true);
+      await appeler(requete(payload, evenementId), evenementId);
+      await appeler(requete(payload, evenementId), evenementId);
+
+      expect(await db.select().from(lignesRepas)).toHaveLength(1);
+    });
   });
 });

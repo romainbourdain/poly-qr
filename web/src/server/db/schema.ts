@@ -138,6 +138,35 @@ export const lignesBoisson = pgTable(
   ],
 );
 
+// Repas du Club Kouizine : un par personne, rattaché à la commande qui l'a
+// payé et, quand la personne a un billet, à ce billet. `servi_a` est posé quand
+// le repas est remis ; le nom est celui de la personne qui mange.
+export const lignesRepas = pgTable(
+  "lignes_repas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    evenementId: uuid("evenement_id").notNull(),
+    commandeId: uuid("commande_id").notNull(),
+    billetId: uuid("billet_id"),
+    nom: text("nom").notNull(),
+    prenom: text("prenom").notNull(),
+    serviA: timestamp("servi_a", { withTimezone: true }),
+    creeA: timestamp("cree_a", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "lignes_repas_commande_evenement_fk",
+      columns: [t.commandeId, t.evenementId],
+      foreignColumns: [commandes.id, commandes.evenementId],
+    }),
+    foreignKey({
+      name: "lignes_repas_billet_evenement_fk",
+      columns: [t.billetId, t.evenementId],
+      foreignColumns: [billets.id, billets.evenementId],
+    }),
+  ],
+);
+
 export const evenementsRelations = relations(evenements, ({ many }) => ({
   commandes: many(commandes),
 }));
