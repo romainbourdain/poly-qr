@@ -9,9 +9,14 @@ export const helloassoCommandeSchema = z.object({
     .trim()
     .min(1, "L'email est requis.")
     .email("Email invalide."),
-  billets: z
-    .array(permanenceBilletSchema)
-    .min(1, "Au moins un billet est requis."),
+  billets: z.array(permanenceBilletSchema),
+  /** Repas Club Kouizine, au nom de la personne qui mange. */
+  repas: z.array(
+    z.object({
+      nom: z.string().trim().min(1),
+      prenom: z.string().trim().min(1),
+    }),
+  ),
   helloassoPaymentId: z
     .string()
     .trim()

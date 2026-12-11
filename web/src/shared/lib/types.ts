@@ -138,3 +138,14 @@ export interface StatsEvenement {
     { billets: number; ticketsBoisson: number }
   >;
 }
+
+/** Repas du Club Kouizine d'une personne, avec son état de remise. */
+export interface RepasAdmin {
+  id: string;
+  nom: string;
+  prenom: string;
+  /** La personne a un billet valide pour l'événement. */
+  aBillet: boolean;
+  /** Heure de remise du repas, absente tant qu'il n'est pas servi. */
+  serviA: string | null;
+}

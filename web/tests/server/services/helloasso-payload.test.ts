@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ItemHelloAsso,
   itemsVersBillets,
+  itemsVersRepas,
   mapperPayloadHelloAsso,
 } from "@/server/services/helloasso-payload";
 
@@ -38,14 +39,16 @@ describe("mapperPayloadHelloAsso", () => {
         { id: 2, name: "Billet non cotisant" },
         { id: 3, name: "Ticket boisson" },
         { id: 4, name: "Billet Non-Cotisant" },
+        { id: 5, name: "Repas - Club Kouizine" },
       ]),
     );
 
-    expect(items.map((i) => [i.estBoisson, i.cotisant])).toEqual([
-      [false, true],
-      [false, false],
-      [true, false],
-      [false, false],
+    expect(items.map((i) => [i.estBoisson, i.estRepas, i.cotisant])).toEqual([
+      [false, false, true],
+      [false, false, false],
+      [true, false, false],
+      [false, false, false],
+      [false, true, false],
     ]);
   });
 
@@ -81,6 +84,7 @@ describe("itemsVersBillets", () => {
   const payeur = { prenom: "Pay", nom: "Eur" };
   const billet = (o: Partial<ItemHelloAsso> = {}): ItemHelloAsso => ({
     estBoisson: false,
+    estRepas: false,
     cotisant: true,
     prenom: "Achille",
     nom: "Toulet",
@@ -89,6 +93,16 @@ describe("itemsVersBillets", () => {
   const boisson = (o: Partial<ItemHelloAsso> = {}): ItemHelloAsso =>
     billet({ estBoisson: true, cotisant: false, ...o });
   const sansNom = { prenom: undefined, nom: undefined };
+
+  it("ignore les items repas", () => {
+    expect(
+      itemsVersBillets(
+        [billet(), billet({ estRepas: true, cotisant: false })],
+        payeur,
+      ),
+    ).toHaveLength(1);
+    expect(itemsVersBillets([billet({ estRepas: true })], payeur)).toEqual([]);
+  });
 
   it("un item billet donne un billet sans boisson", () => {
     expect(itemsVersBillets([billet()], payeur)).toEqual([
@@ -163,6 +177,32 @@ describe("itemsVersBillets", () => {
     expect(r).toEqual([
       { prenom: "Lima", nom: "Lambert", cotisant: false, ticketsBoisson: 2 },
       { prenom: "Mike", nom: "Noel", cotisant: false, ticketsBoisson: 1 },
+    ]);
+  });
+});
+
+describe("itemsVersRepas", () => {
+  const payeur = { prenom: "Pay", nom: "Eur" };
+  const item = (o: Partial<ItemHelloAsso>): ItemHelloAsso => ({
+    estBoisson: false,
+    estRepas: false,
+    cotisant: false,
+    ...o,
+  });
+
+  it("ne garde que les repas, au nom de l'inscrit·e sinon du payeur", () => {
+    expect(
+      itemsVersRepas(
+        [
+          item({}),
+          item({ estRepas: true, prenom: "Léa", nom: "Martin" }),
+          item({ estRepas: true }),
+        ],
+        payeur,
+      ),
+    ).toEqual([
+      { prenom: "Léa", nom: "Martin" },
+      { prenom: "Pay", nom: "Eur" },
     ]);
   });
 });

@@ -41,12 +41,17 @@ const helloassoPayloadSchema = z.object({
 // Les noms de tarif HelloAsso disent de quoi il s'agit (« Billet cotisant »,
 // « Billet non cotisant », « Ticket boisson »).
 const NOM_TARIF_BOISSON = /boisson/i;
+// Le repas (ex. « Repas - Club Kouizine ») se vend sur le même formulaire
+// mais n'est ni une entrée ni un ticket boisson : on l'ignore.
+const NOM_TARIF_REPAS = /repas|kouizine/i;
 const NOM_TARIF_COTISANT = /cotisant/i;
 const NOM_TARIF_NON_COTISANT = /non[\s-]*cotisant/i;
 
 export interface ItemHelloAsso {
   /** L'item est un ticket boisson, pas une personne qui entre. */
   estBoisson: boolean;
+  /** L'item est un repas (hors périmètre : ni billet, ni boisson). */
+  estRepas: boolean;
   /** Le tarif de l'item est un tarif cotisant (d'après son nom). */
   cotisant: boolean;
   /** Personne inscrite sur l'item, quand HelloAsso la renseigne. */
@@ -82,6 +87,7 @@ export function mapperPayloadHelloAsso(payload: unknown): HelloassoOrder {
       const tarif = item.name ?? "";
       return {
         estBoisson: NOM_TARIF_BOISSON.test(tarif),
+        estRepas: !NOM_TARIF_BOISSON.test(tarif) && NOM_TARIF_REPAS.test(tarif),
         cotisant:
           NOM_TARIF_COTISANT.test(tarif) && !NOM_TARIF_NON_COTISANT.test(tarif),
         prenom: item.user?.firstName?.trim() || undefined,
@@ -98,10 +104,29 @@ export interface BilletHelloAsso {
   ticketsBoisson: number;
 }
 
+export interface RepasHelloAsso {
+  prenom: string;
+  nom: string;
+}
+
+/** Les items repas d'une commande, au nom de la personne inscrite (sinon de celle qui a payé). */
+export function itemsVersRepas(
+  items: ItemHelloAsso[],
+  payeur: { prenom: string; nom: string },
+): RepasHelloAsso[] {
+  return items
+    .filter((item) => item.estRepas)
+    .map((item) => ({
+      prenom: item.prenom ?? (payeur.prenom || "—"),
+      nom: item.nom ?? (payeur.nom || "—"),
+    }));
+}
+
 const normaliser = (valeur: string) => valeur.trim().toLowerCase();
 
 /**
- * Transforme les items d'une commande HelloAsso en billets. Un item billet
+ * Transforme les items d'une commande HelloAsso en billets. Les items repas
+ * ne donnent pas de billet (voir `itemsVersRepas`). Un item billet
  * crée un billet ; sans inscrit renseigné il est au nom de celle qui a payé.
  * Un item ticket boisson ne crée pas de billet : il ajoute un ticket boisson
  * à celui de la même personne, sinon au billet le moins fourni en boissons
@@ -113,6 +138,7 @@ export function itemsVersBillets(
   items: ItemHelloAsso[],
   payeur: { prenom: string; nom: string },
 ): BilletHelloAsso[] {
+  items = items.filter((item) => !item.estRepas);
   const prenomDe = (item: ItemHelloAsso) =>
     item.prenom ?? (payeur.prenom || "—");
   const nomDe = (item: ItemHelloAsso) => item.nom ?? (payeur.nom || "—");
